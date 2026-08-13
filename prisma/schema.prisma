@@ -30,103 +30,169 @@ enum MatchStatus {
 }
 
 model User {
-  id                 String   @id
-  nickname           String   @unique
+  id                 String          @id
+  nickname           String          @unique
   realName           String
   role               UserRole
   sex                Sex?
   passwordHash       String
-  disabled           Boolean  @default(false)
-  mustChangePassword Boolean  @default(false)
-  createdAt          DateTime @default(now())
+  disabled           Boolean         @default(false)
+  mustChangePassword Boolean         @default(false)
+  createdAt          DateTime        @default(now())
+  taughtSessions     ClassSession[]  @relation("TeacherSessions")
+  participants       Participant[]
+  scoreEntries       ScoreEntry[]
+  focalResponses     FocalResponse[]
+  authSessions       AuthSession[]
+  resetCodes         ResetCode[]     @relation("ResetCodeUser")
+  issuedResetCodes   ResetCode[]     @relation("ResetCodeIssuer")
+
+  @@index([role])
 }
 
 model ClassSession {
-  id                       String    @id
-  teacherId                String
-  name                     String
-  joinCode                 String    @unique
-  active                   Boolean   @default(true)
-  blindReveal              Boolean   @default(false)
-  excludedFromRankings     Boolean   @default(false)
-  deletedAt                DateTime?
-  createdAt                DateTime  @default(now())
-  updatedAt                DateTime  @updatedAt
+  id                   String        @id
+  teacherId            String
+  teacher              User          @relation("TeacherSessions", fields: [teacherId], references: [id], onDelete: Restrict)
+  name                 String
+  joinCode             String        @unique
+  joinCodeVersion      Int           @default(1)
+  active               Boolean       @default(true)
+  blindReveal          Boolean       @default(false)
+  excludedFromRankings Boolean       @default(false)
+  deletedAt            DateTime?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+  participants         Participant[]
+  rounds               Round[]
+  scoreEntries         ScoreEntry[]
+
+  @@index([teacherId])
+  @@index([active, deletedAt])
 }
 
 model Participant {
-  id        String   @id
+  id        String       @id
   sessionId String
+  session   ClassSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   userId    String
-  joinedAt  DateTime @default(now())
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt  DateTime     @default(now())
 
   @@unique([sessionId, userId])
+  @@index([userId])
 }
 
 model Round {
-  id        String      @id
-  sessionId String
-  gameId    String
-  status    RoundStatus @default(OPEN)
-  options   Json?
-  createdAt DateTime    @default(now())
-  closedAt  DateTime?
+  id             String          @id
+  sessionId      String
+  session        ClassSession    @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  gameId         String
+  status         RoundStatus     @default(OPEN)
+  options        Json?
+  cityLabel      String?
+  createdAt      DateTime        @default(now())
+  closedAt       DateTime?
+  matches        Match[]
+  scoreEntries   ScoreEntry[]
+  focalResponses FocalResponse[]
+  focalMerges    FocalMerge[]
+
+  @@index([sessionId, createdAt])
+  @@index([status])
 }
 
 model Match {
-  id             String      @id
+  id             String       @id
   roundId        String
-  status         MatchStatus @default(PENDING)
+  round          Round        @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  status         MatchStatus  @default(PENDING)
   participantIds Json
   roleByUserId   Json
   choices        Json
   actionLog      Json
   scores         Json?
+  teacherClosed  Boolean      @default(false)
   reusedUserId   String?
   missingUserIds Json?
   resultNote     String?
   lockedAt       DateTime?
+  scoreEntries   ScoreEntry[]
+
+  @@index([roundId])
+  @@index([status])
 }
 
 model ScoreEntry {
-  id                String   @id
+  id                String       @id
   sessionId         String
+  session           ClassSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   roundId           String
+  round             Round        @relation(fields: [roundId], references: [id], onDelete: Cascade)
   matchId           String?
+  match             Match?       @relation(fields: [matchId], references: [id], onDelete: SetNull)
   userId            String
+  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   score             Float
   reason            String
-  teacherClosed     Boolean  @default(false)
-  adjustedByTeacher Boolean  @default(false)
-  createdAt         DateTime @default(now())
+  teacherClosed     Boolean      @default(false)
+  adjustedByTeacher Boolean      @default(false)
+  createdAt         DateTime     @default(now())
 
-  @@unique([roundId, matchId, userId])
+  @@unique([roundId, userId])
+  @@index([sessionId, userId])
+  @@index([matchId])
 }
 
 model FocalResponse {
   id          String   @id
   roundId     String
+  round       Round    @relation(fields: [roundId], references: [id], onDelete: Cascade)
   userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   song        String
   place       String
   submittedAt DateTime @default(now())
 
   @@unique([roundId, userId])
+  @@index([userId])
 }
 
 model FocalMerge {
   id         String   @id
   roundId    String
+  round      Round    @relation(fields: [roundId], references: [id], onDelete: Cascade)
   prompt     String
   sourceKeys Json
   label      String
   createdAt  DateTime @default(now())
+
+  @@index([roundId, prompt])
 }
 
 model AuthSession {
   id        String   @id
   userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   csrfToken String
   expiresAt DateTime
   createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model ResetCode {
+  id             String    @id
+  userId         String
+  user           User      @relation("ResetCodeUser", fields: [userId], references: [id], onDelete: Cascade)
+  codeHash       String
+  issuedByUserId String
+  issuedBy       User      @relation("ResetCodeIssuer", fields: [issuedByUserId], references: [id], onDelete: Restrict)
+  expiresAt      DateTime
+  usedAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([userId, expiresAt])
+  @@index([issuedByUserId])
 }

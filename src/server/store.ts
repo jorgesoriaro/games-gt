@@ -3,6 +3,11 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import type { AppData } from "../shared/types";
 
+export type AppStore = {
+  read<T>(fn: (data: AppData) => T): Promise<T>;
+  write<T>(fn: (data: AppData) => T | Promise<T>): Promise<T>;
+};
+
 export function emptyData(): AppData {
   return {
     users: [],
@@ -18,7 +23,7 @@ export function emptyData(): AppData {
   };
 }
 
-export class DataStore {
+export class DataStore implements AppStore {
   private queue = Promise.resolve();
 
   constructor(

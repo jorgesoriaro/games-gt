@@ -53,6 +53,8 @@ pnpm start
 
 The built app is served from `http://localhost:4174`. Set `SUPER_ADMIN_NICKNAME` and `SUPER_ADMIN_PASSWORD` before first production start. In development only, the default seed account is `superadmin` / `ChangeThisPassword1!`.
 
+For online deployment with PostgreSQL, see [docs/deployment.md](docs/deployment.md).
+
 ## Verification
 
 ```powershell
@@ -63,4 +65,4 @@ pnpm build
 pnpm test:e2e
 ```
 
-`db:migrate` expects a PostgreSQL `DATABASE_URL`. The app currently runs self-contained on the JSON data file; the Prisma schema documents the production database shape.
+`db:migrate` expects a PostgreSQL `DATABASE_URL`. Local development can run self-contained on the JSON data file; production uses PostgreSQL through Prisma.

@@ -6,7 +6,8 @@ import { parse } from "cookie";
 import { GAME_CATALOG } from "../domain/games";
 import type { GameId, PromptKey } from "../shared/types";
 import { AppError, AppServices } from "./services";
-import { DataStore } from "./store";
+import { loadRuntimeStore, resolveRuntimeConfig } from "./runtime-store";
+import type { AppStore } from "./store";
 import {
   attachAuth,
   clearSessionCookie,
@@ -25,19 +26,23 @@ export type ServerBundle = {
   httpServer: HttpServer;
   io: Server;
   services: AppServices;
-  store: DataStore;
+  store: AppStore;
 };
 
-export async function createServerBundle(initialStore?: DataStore): Promise<ServerBundle> {
-  const store = initialStore ?? await DataStore.load();
+export async function createServerBundle(initialStore?: AppStore): Promise<ServerBundle> {
+  const config = resolveRuntimeConfig();
+  const store = initialStore ?? await loadRuntimeStore(config);
   const services = new AppServices(store);
   await services.ensureSuperAdmin();
 
   const app = express();
+  if (config.trustProxy) {
+    app.set("trust proxy", 1);
+  }
   const httpServer = createServer(app);
   const io = new Server(httpServer, {
     cors: {
-      origin: process.env.APP_ORIGIN || false,
+      origin: config.appOrigin || false,
       credentials: true,
     },
   });

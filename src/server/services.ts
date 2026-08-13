@@ -27,7 +27,7 @@ import type {
   Sex,
   User,
 } from "../shared/types";
-import { DataStore, nowIso } from "./store";
+import { nowIso, type AppStore } from "./store";
 import { generateToken, hashSecret, normalizeNickname, verifySecret } from "./security";
 
 export class AppError extends Error {
@@ -40,7 +40,7 @@ export class AppError extends Error {
 }
 
 export class AppServices {
-  constructor(public readonly store: DataStore) {}
+  constructor(public readonly store: AppStore) {}
 
   async ensureSuperAdmin(): Promise<void> {
     const hasAdmin = await this.store.read((data) => data.users.some((user) => user.role === "superadmin"));
