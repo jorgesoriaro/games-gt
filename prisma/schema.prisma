@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  STUDENT
+  TEACHER
+  SUPER_ADMIN
+}
+
+enum Sex {
+  BOY
+  GIRL
+}
+
+enum RoundStatus {
+  OPEN
+  CLOSED
+}
+
+enum MatchStatus {
+  PENDING
+  LOCKED
+  TEACHER_CLOSED
+}
+
+model User {
+  id                 String   @id
+  nickname           String   @unique
+  realName           String
+  role               UserRole
+  sex                Sex?
+  passwordHash       String
+  disabled           Boolean  @default(false)
+  mustChangePassword Boolean  @default(false)
+  createdAt          DateTime @default(now())
+}
+
+model ClassSession {
+  id                       String    @id
+  teacherId                String
+  name                     String
+  joinCode                 String    @unique
+  active                   Boolean   @default(true)
+  blindReveal              Boolean   @default(false)
+  excludedFromRankings     Boolean   @default(false)
+  deletedAt                DateTime?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+}
+
+model Participant {
+  id        String   @id
+  sessionId String
+  userId    String
+  joinedAt  DateTime @default(now())
+
+  @@unique([sessionId, userId])
+}
+
+model Round {
+  id        String      @id
+  sessionId String
+  gameId    String
+  status    RoundStatus @default(OPEN)
+  options   Json?
+  createdAt DateTime    @default(now())
+  closedAt  DateTime?
+}
+
+model Match {
+  id             String      @id
+  roundId        String
+  status         MatchStatus @default(PENDING)
+  participantIds Json
+  roleByUserId   Json
+  choices        Json
+  actionLog      Json
+  scores         Json?
+  reusedUserId   String?
+  missingUserIds Json?
+  resultNote     String?
+  lockedAt       DateTime?
+}
+
+model ScoreEntry {
+  id                String   @id
+  sessionId         String
+  roundId           String
+  matchId           String?
+  userId            String
+  score             Float
+  reason            String
+  teacherClosed     Boolean  @default(false)
+  adjustedByTeacher Boolean  @default(false)
+  createdAt         DateTime @default(now())
+
+  @@unique([roundId, matchId, userId])
+}
+
+model FocalResponse {
+  id          String   @id
+  roundId     String
+  userId      String
+  song        String
+  place       String
+  submittedAt DateTime @default(now())
+
+  @@unique([roundId, userId])
+}
+
+model FocalMerge {
+  id         String   @id
+  roundId    String
+  prompt     String
+  sourceKeys Json
+  label      String
+  createdAt  DateTime @default(now())
+}
+
+model AuthSession {
+  id        String   @id
+  userId    String
+  csrfToken String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
