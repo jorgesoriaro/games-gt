@@ -37,7 +37,7 @@ export function sessionCookie(value: string, req: Request): string {
   return serialize(SESSION_COOKIE, value, {
     httpOnly: true,
     sameSite: "lax",
-    secure: isProduction() || req.secure,
+    secure: shouldUseSecureCookie(req),
     path: "/",
     maxAge: SESSION_TTL_MS / 1000,
   });
@@ -47,7 +47,7 @@ export function clearSessionCookie(): string {
   return serialize(SESSION_COOKIE, "", {
     httpOnly: true,
     sameSite: "lax",
-    secure: isProduction(),
+    secure: shouldUseSecureCookie(),
     path: "/",
     maxAge: 0,
   });
@@ -155,4 +155,14 @@ export function normalizeNickname(value: string): string {
 
 export function isProduction(): boolean {
   return process.env.NODE_ENV === "production";
+}
+
+function shouldUseSecureCookie(req?: Request): boolean {
+  if (process.env.COOKIE_SECURE === "0") {
+    return req?.secure ?? false;
+  }
+  if (process.env.COOKIE_SECURE === "1") {
+    return true;
+  }
+  return isProduction() || req?.secure === true;
 }

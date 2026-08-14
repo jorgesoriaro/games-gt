@@ -7,6 +7,7 @@ afterEach(() => {
   delete process.env.STORAGE_DRIVER;
   delete process.env.DATABASE_URL;
   delete process.env.TRUST_PROXY;
+  delete process.env.COOKIE_SECURE;
   delete process.env.DB_TX_MAX_WAIT_MS;
   delete process.env.DB_TX_TIMEOUT_MS;
 });

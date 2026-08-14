@@ -27,6 +27,7 @@ services:
       SUPER_ADMIN_PASSWORD: change-this-before-real-use
       PORT: "4174"
       TRUST_PROXY: "1"
+      COOKIE_SECURE: "0"
     ports:
       - "4174:4174"
 

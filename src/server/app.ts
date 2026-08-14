@@ -181,6 +181,24 @@ export async function createServerBundle(initialStore?: AppStore): Promise<Serve
     res.json({ teacher });
   }));
 
+  app.get("/api/admin/archive", requireUser, requireRole("superadmin"), asyncHandler(async (req: AuthedRequest, res) => {
+    res.json(await services.adminArchive(req.user!));
+  }));
+
+  app.get("/api/admin/archive/rounds.csv", requireUser, requireRole("superadmin"), asyncHandler(async (req: AuthedRequest, res) => {
+    const csv = await services.exportAdminRounds(req.user!);
+    res.setHeader("content-type", "text/csv; charset=utf-8");
+    res.setHeader("content-disposition", 'attachment; filename="games-gt-rounds-archive.csv"');
+    res.send(csv);
+  }));
+
+  app.get("/api/admin/archive/choices.csv", requireUser, requireRole("superadmin"), asyncHandler(async (req: AuthedRequest, res) => {
+    const csv = await services.exportAdminChoices(req.user!);
+    res.setHeader("content-type", "text/csv; charset=utf-8");
+    res.setHeader("content-disposition", 'attachment; filename="games-gt-choices-archive.csv"');
+    res.send(csv);
+  }));
+
   app.post("/api/sessions/:sessionId/rounds", requireUser, requireRole("teacher", "superadmin"), asyncHandler(async (req: AuthedRequest, res) => {
     const sessionId = routeParam(req, "sessionId");
     const round = await services.startRound(req.user!, sessionId, {

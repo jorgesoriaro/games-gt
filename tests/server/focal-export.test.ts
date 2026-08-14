@@ -66,6 +66,15 @@ describe("focal lifecycle and export", () => {
       expect(exportResponse.text).toContain("\"'=Alice\"");
       expect(exportResponse.text).toContain("\"Imagine / Main Square\"");
       expect(exportResponse.text).toContain("\"Hey Jude / Plaza Mayor\"");
+
+      const superadmin = request.agent(bundle.app);
+      await superadmin
+        .post("/api/auth/login")
+        .send({ nickname: "superadmin", password: "ChangeThisPassword1!" })
+        .expect(200);
+      const archiveChoices = await superadmin.get("/api/admin/archive/choices.csv").expect(200);
+      expect(archiveChoices.text).toContain("\"song_group\",\"place_group\"");
+      expect(archiveChoices.text).toContain("\"Hey Jude\",\"Plaza Mayor\",\"Hey Jude\",\"Main Square\"");
     } finally {
       bundle.io.close();
     }

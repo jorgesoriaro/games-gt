@@ -10,7 +10,7 @@ import type { ApiState } from "../../src/client/api";
 const apiMock = vi.fn();
 
 vi.mock("../../src/client/api", () => ({
-  api: (path: string, init?: RequestInit) => apiMock(path, init),
+  api: (path: string, init?: RequestInit) => Promise.resolve(apiMock(path, init)),
   connectSocket: () => ({
     emit: vi.fn(),
     on: vi.fn(),

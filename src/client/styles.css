@@ -218,6 +218,15 @@ select {
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
 }
 
+.archiveTable {
+  overflow-x: auto;
+}
+
+.archiveRow {
+  grid-template-columns: minmax(160px, 1.4fr) minmax(140px, 1fr) minmax(100px, 0.8fr) auto auto minmax(150px, 1fr);
+  min-width: 760px;
+}
+
 .matrix,
 .tree {
   border-radius: 8px;

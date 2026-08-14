@@ -15,9 +15,11 @@ SUPER_ADMIN_NICKNAME=superadmin
 SUPER_ADMIN_PASSWORD=<long unique password>
 PORT=4174
 TRUST_PROXY=1
+COOKIE_SECURE=1
 ```
 
 `APP_ORIGIN` must exactly match the public URL students and teachers use. `SUPER_ADMIN_PASSWORD` cannot be the development default.
+Keep `COOKIE_SECURE=1` for real HTTPS deployments. The local Compose file sets `COOKIE_SECURE=0` only because it serves the production image on plain `http://localhost`.
 
 ## Build And Start
 
