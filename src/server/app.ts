@@ -6,7 +6,8 @@ import { parse } from "cookie";
 import { GAME_CATALOG } from "../domain/games";
 import type { GameId, PromptKey } from "../shared/types";
 import { AppError, AppServices } from "./services";
-import { DataStore } from "./store";
+import { loadRuntimeStore, resolveRuntimeConfig } from "./runtime-store";
+import type { AppStore } from "./store";
 import {
   attachAuth,
   clearSessionCookie,
@@ -25,19 +26,23 @@ export type ServerBundle = {
   httpServer: HttpServer;
   io: Server;
   services: AppServices;
-  store: DataStore;
+  store: AppStore;
 };
 
-export async function createServerBundle(initialStore?: DataStore): Promise<ServerBundle> {
-  const store = initialStore ?? await DataStore.load();
+export async function createServerBundle(initialStore?: AppStore): Promise<ServerBundle> {
+  const config = resolveRuntimeConfig();
+  const store = initialStore ?? await loadRuntimeStore(config);
   const services = new AppServices(store);
   await services.ensureSuperAdmin();
 
   const app = express();
+  if (config.trustProxy) {
+    app.set("trust proxy", 1);
+  }
   const httpServer = createServer(app);
   const io = new Server(httpServer, {
     cors: {
-      origin: process.env.APP_ORIGIN || false,
+      origin: config.appOrigin || false,
       credentials: true,
     },
   });
@@ -174,6 +179,24 @@ export async function createServerBundle(initialStore?: DataStore): Promise<Serv
   app.post("/api/admin/teachers/:teacherId/disable", requireUser, requireRole("superadmin"), asyncHandler(async (req: AuthedRequest, res) => {
     const teacher = await services.disableTeacher(req.user!, routeParam(req, "teacherId"), Boolean(req.body.disabled));
     res.json({ teacher });
+  }));
+
+  app.get("/api/admin/archive", requireUser, requireRole("superadmin"), asyncHandler(async (req: AuthedRequest, res) => {
+    res.json(await services.adminArchive(req.user!));
+  }));
+
+  app.get("/api/admin/archive/rounds.csv", requireUser, requireRole("superadmin"), asyncHandler(async (req: AuthedRequest, res) => {
+    const csv = await services.exportAdminRounds(req.user!);
+    res.setHeader("content-type", "text/csv; charset=utf-8");
+    res.setHeader("content-disposition", 'attachment; filename="games-gt-rounds-archive.csv"');
+    res.send(csv);
+  }));
+
+  app.get("/api/admin/archive/choices.csv", requireUser, requireRole("superadmin"), asyncHandler(async (req: AuthedRequest, res) => {
+    const csv = await services.exportAdminChoices(req.user!);
+    res.setHeader("content-type", "text/csv; charset=utf-8");
+    res.setHeader("content-disposition", 'attachment; filename="games-gt-choices-archive.csv"');
+    res.send(csv);
   }));
 
   app.post("/api/sessions/:sessionId/rounds", requireUser, requireRole("teacher", "superadmin"), asyncHandler(async (req: AuthedRequest, res) => {

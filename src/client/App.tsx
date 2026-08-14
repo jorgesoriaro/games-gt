@@ -39,6 +39,18 @@ type SessionPayload = {
 };
 
 type Toast = { kind: "ok" | "error"; text: string };
+type AdminArchiveRound = {
+  roundId: string;
+  sessionName: string;
+  teacherNickname: string;
+  gameTitle: string;
+  status: string;
+  createdAt: string;
+  closedAt?: string;
+  participantCount: number;
+  matchCount: number;
+  choiceCount: number;
+};
 
 export default function App({ apiState }: { apiState: ApiState }) {
   const [me, setMe] = useState<PrivateUser | null>(null);
@@ -323,11 +335,11 @@ function TeacherPanel({
           <FocalReview latestRound={latestRound} notify={notify} refresh={refresh} />
           <Scoreboard title="Session scoreboard" rows={activeSession.scoreboard} />
           <Participants participants={activeSession.participants} />
-          {me.role === "superadmin" ? <AdminPanel sessions={sessions} refresh={refresh} notify={notify} /> : null}
         </>
       ) : (
         <StatusPanel icon={<Users />} title="No active session" text="Create a session to get a join code for students." />
       )}
+      {me.role === "superadmin" ? <AdminPanel sessions={sessions} refresh={refresh} notify={notify} /> : null}
     </div>
   );
 }
@@ -486,7 +498,7 @@ function PlayForm({ game, round, me, onSubmit }: { game: GameDefinition; round: 
         <h2>Play</h2>
         {match?.opponentNickname ? <span className="badge">vs {match.opponentNickname}</span> : game.blind ? <span className="badge">blind opponent</span> : null}
       </div>
-      {game.choices ? <PayoffMatrix game={game} /> : game.tree ? <GameTree game={game} /> : null}
+      {game.matrix ? <PayoffMatrix game={game} /> : game.tree ? <GameTree game={game} /> : null}
       <form className="formGrid" onSubmit={onSubmit}>
         {match ? <input type="hidden" name="matchId" value={match.id} /> : null}
         {game.decisionKind === "focal" ? (
@@ -501,7 +513,7 @@ function PlayForm({ game, round, me, onSubmit }: { game: GameDefinition; round: 
         ) : game.decisionKind === "centipede" ? (
           <label className="field"><span>{nextCentipede || "Waiting"}</span><select name="action"><option value="pass">Pass</option><option value="take">Take</option></select></label>
         ) : (
-          <label className="field"><span>Choice</span><select name="choice">{(round.round.options ?? game.options ?? game.choices ?? []).map((choice) => <option key={choice} value={choice}>{choice}</option>)}</select></label>
+          <label className="field"><span>Choice</span><select name="choice">{playerChoices(game, round).map((choice) => <option key={choice} value={choice}>{choice}</option>)}</select></label>
         )}
         <button className="primary" type="submit" disabled={!canSubmit}><Save size={18} /> Submit</button>
       </form>
@@ -511,17 +523,31 @@ function PlayForm({ game, round, me, onSubmit }: { game: GameDefinition; round: 
 }
 
 function PayoffMatrix({ game }: { game: GameDefinition }) {
-  const choices = game.choices ?? game.options ?? [];
+  const choices = game.choices ?? [];
+  const payoffByCell = new Map(game.matrix?.map((cell) => [`${cell.row}::${cell.col}`, cell.payoffs]) ?? []);
+  const gridStyle = { "--matrix-cols": choices.length } as React.CSSProperties;
   return (
     <div className="matrix" role="table" aria-label={`${game.title} payoff matrix`}>
+      <div className="matrixRow matrixHeader" role="row" style={gridStyle}>
+        <span>Choice</span>
+        {choices.map((choice) => <span key={choice}>{choice}</span>)}
+      </div>
       {choices.map((row) => (
-        <div className="matrixRow" role="row" key={row}>
-          <span>{row}</span>
-          <span>{choices.map((col) => `${col}`).join(" / ")}</span>
+        <div className="matrixRow" role="row" key={row} style={gridStyle}>
+          <strong>{row}</strong>
+          {choices.map((col) => {
+            const payoffs = payoffByCell.get(`${row}::${col}`);
+            return <span key={col}>{payoffs ? `${payoffs[0]} / ${payoffs[1]}` : "-"}</span>;
+          })}
         </div>
       ))}
     </div>
   );
+}
+
+function playerChoices(game: GameDefinition, round: RoundView): string[] {
+  if (game.choices) return game.choices;
+  return round.round.options ?? game.options ?? [];
 }
 
 function GameTree({ game }: { game: GameDefinition }) {
@@ -561,20 +587,53 @@ function Participants({ participants }: { participants: SessionPayload["particip
 }
 
 function AdminPanel({ sessions, refresh, notify }: { sessions: ClassSession[]; refresh(sessionId?: string): Promise<void>; notify(kind: Toast["kind"], text: string): void }) {
+  const [archive, setArchive] = useState<AdminArchiveRound[]>([]);
+
+  useEffect(() => {
+    api<{ rounds: AdminArchiveRound[] }>("/api/admin/archive")
+      .then((payload) => setArchive(payload.rounds))
+      .catch(() => undefined);
+  }, [sessions.length]);
+
   return (
-    <section className="panel">
-      <h2>Super admin archive</h2>
-      {sessions.filter((session) => session.deletedAt).map((session) => (
-        <div className="matchRow" key={session.id}>
-          <span>{session.name}</span>
-          <button type="button" onClick={async () => {
-            await api(`/api/admin/sessions/${session.id}/exclude`, { method: "POST", body: JSON.stringify({ excluded: !session.excludedFromRankings }) });
-            await refresh(session.id);
-            notify("ok", "Ranking exclusion updated.");
-          }}>{session.excludedFromRankings ? "Include scores" : "Exclude scores"}</button>
+    <>
+      <section className="panel">
+        <div className="sectionHeader">
+          <h2>Played games archive</h2>
+          <div className="toolbar">
+            <a className="iconLink" title="Download rounds CSV" href="/api/admin/archive/rounds.csv"><Download size={18} /> Rounds</a>
+            <a className="iconLink" title="Download choices CSV" href="/api/admin/archive/choices.csv"><Download size={18} /> Choices</a>
+          </div>
         </div>
-      ))}
-    </section>
+        <div className="table archiveTable">
+          {archive.slice(0, 12).map((round) => (
+            <div className="tableRow archiveRow" key={round.roundId}>
+              <strong>{round.gameTitle}</strong>
+              <span>{round.sessionName}</span>
+              <span>{round.teacherNickname}</span>
+              <span>{round.status}</span>
+              <span>{round.choiceCount} choices</span>
+              <small>{new Date(round.closedAt ?? round.createdAt).toLocaleString()}</small>
+            </div>
+          ))}
+          {archive.length === 0 ? <p className="muted">No played games yet.</p> : null}
+        </div>
+      </section>
+
+      <section className="panel">
+        <h2>Deleted sessions</h2>
+        {sessions.filter((session) => session.deletedAt).map((session) => (
+          <div className="matchRow" key={session.id}>
+            <span>{session.name}</span>
+            <button type="button" onClick={async () => {
+              await api(`/api/admin/sessions/${session.id}/exclude`, { method: "POST", body: JSON.stringify({ excluded: !session.excludedFromRankings }) });
+              await refresh(session.id);
+              notify("ok", "Ranking exclusion updated.");
+            }}>{session.excludedFromRankings ? "Include scores" : "Exclude scores"}</button>
+          </div>
+        ))}
+      </section>
+    </>
   );
 }
 

@@ -27,7 +27,7 @@ import type {
   Sex,
   User,
 } from "../shared/types";
-import { DataStore, nowIso } from "./store";
+import { nowIso, type AppStore } from "./store";
 import { generateToken, hashSecret, normalizeNickname, verifySecret } from "./security";
 
 export class AppError extends Error {
@@ -40,7 +40,7 @@ export class AppError extends Error {
 }
 
 export class AppServices {
-  constructor(public readonly store: DataStore) {}
+  constructor(public readonly store: AppStore) {}
 
   async ensureSuperAdmin(): Promise<void> {
     const hasAdmin = await this.store.read((data) => data.users.some((user) => user.role === "superadmin"));
@@ -545,6 +545,192 @@ export class AppServices {
       return rows.map((row) => row.map(csvCell).join(",")).join("\n") + "\n";
     });
   }
+
+  async adminArchive(actor: User) {
+    if (actor.role !== "superadmin") throw new AppError(403, "Only super admin can see the global archive.");
+    return this.store.read((data) => ({
+      rounds: archiveRoundRows(data),
+    }));
+  }
+
+  async exportAdminRounds(actor: User): Promise<string> {
+    if (actor.role !== "superadmin") throw new AppError(403, "Only super admin can export the global archive.");
+    return this.store.read((data) => archiveRoundCsvRows(data).map((row) => row.map(csvCell).join(",")).join("\n") + "\n");
+  }
+
+  async exportAdminChoices(actor: User): Promise<string> {
+    if (actor.role !== "superadmin") throw new AppError(403, "Only super admin can export the global archive.");
+    return this.store.read((data) => archiveChoiceCsvRows(data).map((row) => row.map(csvCell).join(",")).join("\n") + "\n");
+  }
+}
+
+function archiveRoundRows(data: AppData) {
+  return [...data.rounds]
+    .sort((a, b) => Date.parse(b.closedAt ?? b.createdAt) - Date.parse(a.closedAt ?? a.createdAt))
+    .map((round) => {
+      const session = getSession(data, round.sessionId);
+      const teacher = getUser(data, session.teacherId);
+      const game = getGame(round.gameId);
+      const matches = data.matches.filter((match) => match.roundId === round.id);
+      return {
+        roundId: round.id,
+        sessionId: session.id,
+        sessionName: session.name,
+        teacherNickname: teacher.nickname,
+        teacherRealName: teacher.realName,
+        gameId: round.gameId,
+        gameTitle: game.title,
+        status: round.status,
+        createdAt: round.createdAt,
+        closedAt: round.closedAt,
+        participantCount: data.participants.filter((participant) => participant.sessionId === session.id).length,
+        matchCount: matches.length,
+        choiceCount: choiceRowsForRound(data, round).length,
+      };
+    });
+}
+
+function archiveRoundCsvRows(data: AppData): string[][] {
+  return [
+    [
+      "round_id",
+      "session_id",
+      "session_name",
+      "teacher_nickname",
+      "teacher_real_name",
+      "game_id",
+      "game_title",
+      "round_status",
+      "created_at",
+      "closed_at",
+      "participant_count",
+      "match_count",
+      "choice_count",
+    ],
+    ...archiveRoundRows(data).map((row) => [
+      row.roundId,
+      row.sessionId,
+      row.sessionName,
+      row.teacherNickname,
+      row.teacherRealName,
+      row.gameId,
+      row.gameTitle,
+      row.status,
+      row.createdAt,
+      row.closedAt ?? "",
+      String(row.participantCount),
+      String(row.matchCount),
+      String(row.choiceCount),
+    ]),
+  ];
+}
+
+function archiveChoiceCsvRows(data: AppData): string[][] {
+  return [
+    [
+      "round_id",
+      "session_name",
+      "game_id",
+      "game_title",
+      "match_id",
+      "match_status",
+      "student_real_name",
+      "student_nickname",
+      "sex_category",
+      "role",
+      "submitted_at",
+      "choice",
+      "offer",
+      "response",
+      "action",
+      "node",
+      "song",
+      "place",
+      "song_group",
+      "place_group",
+      "score",
+      "result_note",
+    ],
+    ...data.rounds.flatMap((round) => choiceRowsForRound(data, round)),
+  ];
+}
+
+function choiceRowsForRound(data: AppData, round: Round): string[][] {
+  const session = getSession(data, round.sessionId);
+  const game = getGame(round.gameId);
+  const scoreByUserId = new Map(
+    data.scoreEntries.filter((entry) => entry.roundId === round.id).map((entry) => [entry.userId, entry.score]),
+  );
+  if (game.decisionKind === "focal") {
+    const nicknames = Object.fromEntries(data.users.map((user) => [user.id, user.nickname]));
+    const focalGroups = buildFocalGroups(
+      data.focalResponses.filter((item) => item.roundId === round.id),
+      data.focalMerges.filter((item) => item.roundId === round.id),
+      nicknames,
+    );
+    return data.focalResponses
+      .filter((response) => response.roundId === round.id)
+      .map((response) => {
+        const user = getUser(data, response.userId);
+        return [
+          round.id,
+          session.name,
+          round.gameId,
+          game.title,
+          "",
+          round.status,
+          user.realName,
+          user.nickname,
+          user.sex ?? "",
+          "",
+          response.submittedAt,
+          "",
+          "",
+          "",
+          "",
+          "",
+          response.song,
+          response.place,
+          findFocalLabel(focalGroups.song, user.id, response.song),
+          findFocalLabel(focalGroups.place, user.id, response.place),
+          String(scoreByUserId.get(user.id) ?? ""),
+          "",
+        ];
+      });
+  }
+
+  return data.matches
+    .filter((match) => match.roundId === round.id)
+    .flatMap((match) =>
+      match.participantIds.map((userId) => {
+        const user = getUser(data, userId);
+        const submission = match.choices[userId];
+        return [
+          round.id,
+          session.name,
+          round.gameId,
+          game.title,
+          match.id,
+          match.status,
+          user.realName,
+          user.nickname,
+          user.sex ?? "",
+          match.roleByUserId[userId] ?? "",
+          submission?.submittedAt ?? "",
+          submission?.choice ?? "",
+          typeof submission?.offer === "number" ? String(submission.offer) : "",
+          submission?.response ?? "",
+          submission?.action ?? "",
+          typeof submission?.node === "number" ? String(submission.node) : "",
+          submission?.song ?? "",
+          submission?.place ?? "",
+          "",
+          "",
+          String(scoreByUserId.get(user.id) ?? match.scores?.[user.id] ?? ""),
+          match.resultNote ?? "",
+        ];
+      }),
+    );
 }
 
 function maybeLockPairMatch(gameId: GameId, match: Match): void {

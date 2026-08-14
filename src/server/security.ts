@@ -3,7 +3,7 @@ import { promisify } from "node:util";
 import type { NextFunction, Request, Response } from "express";
 import { parse, serialize } from "cookie";
 import type { AuthSession, User } from "../shared/types";
-import type { DataStore } from "./store";
+import type { AppStore } from "./store";
 import { nowIso } from "./store";
 
 const scrypt = promisify(scryptCallback);
@@ -37,7 +37,7 @@ export function sessionCookie(value: string, req: Request): string {
   return serialize(SESSION_COOKIE, value, {
     httpOnly: true,
     sameSite: "lax",
-    secure: isProduction() || req.secure,
+    secure: shouldUseSecureCookie(req),
     path: "/",
     maxAge: SESSION_TTL_MS / 1000,
   });
@@ -47,7 +47,7 @@ export function clearSessionCookie(): string {
   return serialize(SESSION_COOKIE, "", {
     httpOnly: true,
     sameSite: "lax",
-    secure: isProduction(),
+    secure: shouldUseSecureCookie(),
     path: "/",
     maxAge: 0,
   });
@@ -68,7 +68,7 @@ export function originGuard(req: Request, res: Response, next: NextFunction): vo
   res.status(403).json({ error: "Request origin is not allowed." });
 }
 
-export function attachAuth(store: DataStore) {
+export function attachAuth(store: AppStore) {
   return async (req: AuthedRequest, _res: Response, next: NextFunction) => {
     const cookies = parse(req.header("cookie") ?? "");
     const sessionId = cookies[SESSION_COOKIE];
@@ -127,7 +127,7 @@ export function requireCsrf(req: AuthedRequest, res: Response, next: NextFunctio
   next();
 }
 
-export async function createAuthSession(store: DataStore, userId: string): Promise<AuthSession> {
+export async function createAuthSession(store: AppStore, userId: string): Promise<AuthSession> {
   const session: AuthSession = {
     id: generateToken(32),
     userId,
@@ -142,7 +142,7 @@ export async function createAuthSession(store: DataStore, userId: string): Promi
   return session;
 }
 
-export async function destroyAuthSession(store: DataStore, sessionId: string | undefined): Promise<void> {
+export async function destroyAuthSession(store: AppStore, sessionId: string | undefined): Promise<void> {
   if (!sessionId) return;
   await store.write((data) => {
     data.authSessions = data.authSessions.filter((item) => item.id !== sessionId);
@@ -155,4 +155,14 @@ export function normalizeNickname(value: string): string {
 
 export function isProduction(): boolean {
   return process.env.NODE_ENV === "production";
+}
+
+function shouldUseSecureCookie(req?: Request): boolean {
+  if (process.env.COOKIE_SECURE === "0") {
+    return req?.secure ?? false;
+  }
+  if (process.env.COOKIE_SECURE === "1") {
+    return true;
+  }
+  return isProduction() || req?.secure === true;
 }

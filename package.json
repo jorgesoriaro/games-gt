@@ -2,16 +2,20 @@
   "name": "games-gt",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@11.19.0",
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server/index.ts",
     "web": "vite --host 0.0.0.0",
     "start": "node dist/server/index.js",
-    "build": "vite build && tsup src/server/index.ts --format esm --platform node --out-dir dist/server",
+    "start:migrate": "prisma migrate deploy && node dist/server/index.js",
+    "build": "prisma generate && vite build && tsup src/server/index.ts --format esm --platform node --out-dir dist/server",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
+    "db:dev": "prisma migrate dev",
     "db:validate": "prisma validate"
   },
   "dependencies": {

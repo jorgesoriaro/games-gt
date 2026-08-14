@@ -31,6 +31,12 @@ export const GAME_CATALOG: GameDefinition[] = [
     choices: ["Cooperate", "Defect"],
     minScore: -5,
     maxScore: 10,
+    matrix: [
+      { row: "Cooperate", col: "Cooperate", payoffs: [6, 6] },
+      { row: "Cooperate", col: "Defect", payoffs: [-5, 10] },
+      { row: "Defect", col: "Cooperate", payoffs: [10, -5] },
+      { row: "Defect", col: "Defect", payoffs: [0, 0] },
+    ],
   },
   {
     id: "bos-pair",
@@ -43,6 +49,12 @@ export const GAME_CATALOG: GameDefinition[] = [
     choices: ["Opera", "Football"],
     minScore: 0,
     maxScore: 10,
+    matrix: [
+      { row: "Opera", col: "Opera", payoffs: [10, 5] },
+      { row: "Opera", col: "Football", payoffs: [0, 0] },
+      { row: "Football", col: "Opera", payoffs: [0, 0] },
+      { row: "Football", col: "Football", payoffs: [5, 10] },
+    ],
   },
   {
     id: "bos-same-sex",
@@ -56,6 +68,12 @@ export const GAME_CATALOG: GameDefinition[] = [
     sexMode: "same-sex",
     minScore: 0,
     maxScore: 10,
+    matrix: [
+      { row: "Opera", col: "Opera", payoffs: [10, 5] },
+      { row: "Opera", col: "Football", payoffs: [0, 0] },
+      { row: "Football", col: "Opera", payoffs: [0, 0] },
+      { row: "Football", col: "Football", payoffs: [5, 10] },
+    ],
   },
   {
     id: "bos-boy-girl",
@@ -69,6 +87,12 @@ export const GAME_CATALOG: GameDefinition[] = [
     sexMode: "boy-girl",
     minScore: 0,
     maxScore: 10,
+    matrix: [
+      { row: "Opera", col: "Opera", payoffs: [5, 10] },
+      { row: "Opera", col: "Football", payoffs: [0, 0] },
+      { row: "Football", col: "Opera", payoffs: [0, 0] },
+      { row: "Football", col: "Football", payoffs: [10, 5] },
+    ],
   },
   {
     id: "ultimatum-known",
@@ -122,6 +146,12 @@ export const GAME_CATALOG: GameDefinition[] = [
     choices: ["Swerve", "Straight"],
     minScore: -10,
     maxScore: 10,
+    matrix: [
+      { row: "Swerve", col: "Swerve", payoffs: [3, 3] },
+      { row: "Swerve", col: "Straight", payoffs: [0, 10] },
+      { row: "Straight", col: "Swerve", payoffs: [10, 0] },
+      { row: "Straight", col: "Straight", payoffs: [-10, -10] },
+    ],
   },
   {
     id: "matching-pennies",
@@ -134,6 +164,12 @@ export const GAME_CATALOG: GameDefinition[] = [
     choices: ["Heads", "Tails"],
     minScore: -10,
     maxScore: 10,
+    matrix: [
+      { row: "Heads", col: "Heads", payoffs: [10, -10] },
+      { row: "Heads", col: "Tails", payoffs: [-10, 10] },
+      { row: "Tails", col: "Heads", payoffs: [-10, 10] },
+      { row: "Tails", col: "Tails", payoffs: [10, -10] },
+    ],
   },
   {
     id: "stag-hunt",
@@ -146,6 +182,12 @@ export const GAME_CATALOG: GameDefinition[] = [
     choices: ["Stag", "Hare"],
     minScore: 0,
     maxScore: 10,
+    matrix: [
+      { row: "Stag", col: "Stag", payoffs: [10, 10] },
+      { row: "Stag", col: "Hare", payoffs: [0, 6] },
+      { row: "Hare", col: "Stag", payoffs: [6, 0] },
+      { row: "Hare", col: "Hare", payoffs: [4, 4] },
+    ],
   },
   {
     id: "coordination",
