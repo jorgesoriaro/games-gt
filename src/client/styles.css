@@ -227,10 +227,22 @@ select {
   padding: 0;
 }
 
+.matrix {
+  overflow-x: auto;
+}
+
 .matrixRow {
   display: grid;
   gap: 8px;
-  grid-template-columns: 1fr 2fr;
+  grid-template-columns: minmax(88px, 1fr) repeat(var(--matrix-cols), minmax(76px, 1fr));
+  min-width: max-content;
+}
+
+.matrixHeader {
+  background: #eef4ef;
+  color: #51625d;
+  font-size: 0.82rem;
+  font-weight: 800;
 }
 
 .tree {

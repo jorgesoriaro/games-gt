@@ -486,7 +486,7 @@ function PlayForm({ game, round, me, onSubmit }: { game: GameDefinition; round: 
         <h2>Play</h2>
         {match?.opponentNickname ? <span className="badge">vs {match.opponentNickname}</span> : game.blind ? <span className="badge">blind opponent</span> : null}
       </div>
-      {game.choices ? <PayoffMatrix game={game} /> : game.tree ? <GameTree game={game} /> : null}
+      {game.matrix ? <PayoffMatrix game={game} /> : game.tree ? <GameTree game={game} /> : null}
       <form className="formGrid" onSubmit={onSubmit}>
         {match ? <input type="hidden" name="matchId" value={match.id} /> : null}
         {game.decisionKind === "focal" ? (
@@ -501,7 +501,7 @@ function PlayForm({ game, round, me, onSubmit }: { game: GameDefinition; round: 
         ) : game.decisionKind === "centipede" ? (
           <label className="field"><span>{nextCentipede || "Waiting"}</span><select name="action"><option value="pass">Pass</option><option value="take">Take</option></select></label>
         ) : (
-          <label className="field"><span>Choice</span><select name="choice">{(round.round.options ?? game.options ?? game.choices ?? []).map((choice) => <option key={choice} value={choice}>{choice}</option>)}</select></label>
+          <label className="field"><span>Choice</span><select name="choice">{playerChoices(game, round).map((choice) => <option key={choice} value={choice}>{choice}</option>)}</select></label>
         )}
         <button className="primary" type="submit" disabled={!canSubmit}><Save size={18} /> Submit</button>
       </form>
@@ -511,17 +511,31 @@ function PlayForm({ game, round, me, onSubmit }: { game: GameDefinition; round: 
 }
 
 function PayoffMatrix({ game }: { game: GameDefinition }) {
-  const choices = game.choices ?? game.options ?? [];
+  const choices = game.choices ?? [];
+  const payoffByCell = new Map(game.matrix?.map((cell) => [`${cell.row}::${cell.col}`, cell.payoffs]) ?? []);
+  const gridStyle = { "--matrix-cols": choices.length } as React.CSSProperties;
   return (
     <div className="matrix" role="table" aria-label={`${game.title} payoff matrix`}>
+      <div className="matrixRow matrixHeader" role="row" style={gridStyle}>
+        <span>Choice</span>
+        {choices.map((choice) => <span key={choice}>{choice}</span>)}
+      </div>
       {choices.map((row) => (
-        <div className="matrixRow" role="row" key={row}>
-          <span>{row}</span>
-          <span>{choices.map((col) => `${col}`).join(" / ")}</span>
+        <div className="matrixRow" role="row" key={row} style={gridStyle}>
+          <strong>{row}</strong>
+          {choices.map((col) => {
+            const payoffs = payoffByCell.get(`${row}::${col}`);
+            return <span key={col}>{payoffs ? `${payoffs[0]} / ${payoffs[1]}` : "-"}</span>;
+          })}
         </div>
       ))}
     </div>
   );
+}
+
+function playerChoices(game: GameDefinition, round: RoundView): string[] {
+  if (game.choices) return game.choices;
+  return round.round.options ?? game.options ?? [];
 }
 
 function GameTree({ game }: { game: GameDefinition }) {

@@ -27,4 +27,22 @@ describe("game catalog", () => {
       expect(game.explanation.length).toBeGreaterThan(20);
     }
   });
+
+  it("publishes full payoff matrices using the same labels as player choices", () => {
+    for (const game of GAME_CATALOG.filter((item) => item.decisionKind === "simultaneous" && item.choices)) {
+      expect(game.matrix, `${game.id} should publish a payoff matrix`).toBeDefined();
+      const expectedCells = new Set(game.choices!.flatMap((row) => game.choices!.map((col) => `${row}::${col}`)));
+      const actualCells = new Set(game.matrix!.map((cell) => `${cell.row}::${cell.col}`));
+
+      expect(actualCells).toEqual(expectedCells);
+      for (const cell of game.matrix!) {
+        expect(game.choices).toContain(cell.row);
+        expect(game.choices).toContain(cell.col);
+        expect(cell.payoffs[0]).toBeGreaterThanOrEqual(game.minScore);
+        expect(cell.payoffs[0]).toBeLessThanOrEqual(game.maxScore);
+        expect(cell.payoffs[1]).toBeGreaterThanOrEqual(game.minScore);
+        expect(cell.payoffs[1]).toBeLessThanOrEqual(game.maxScore);
+      }
+    }
+  });
 });
